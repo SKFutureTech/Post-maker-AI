@@ -1,0 +1,6 @@
+{
+  "name": "VYAPARPOST AI",
+  "description": "AI-powered creative studio for Indian businesses. Create. Design. Promote.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

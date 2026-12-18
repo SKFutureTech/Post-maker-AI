@@ -1,0 +1,275 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'mrokfriend07@gmail.com';
+    }
+
+    function isHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    // User Validation Helpers
+    function isValidUserFields(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'plan', 'credits', 'designsCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'businessName', 'plan', 'credits', 'designsCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 120))
+        && data.plan in ['free', 'pro', 'agency']
+        && data.credits is number && data.credits >= 0 && data.credits <= 100000
+        && data.designsCount is number && data.designsCount >= 0 && data.designsCount <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Brand Kit Validation Helpers
+    function isValidBrand(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'businessName', 'category', 'primaryColor', 'secondaryColor', 'accentColor', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'businessName', 'category', 'tagline', 'primaryColor', 'secondaryColor', 'accentColor', 'phone', 'email', 'website', 'address', 'logoDataUrl', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 160))
+        && isHexColor(data.primaryColor)
+        && isHexColor(data.secondaryColor)
+        && isHexColor(data.accentColor)
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+        && (!('website' in data) || (data.website is string && data.website.size() <= 200))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 200))
+        && (!('logoDataUrl' in data) || (data.logoDataUrl is string && data.logoDataUrl.size() <= 350000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Design Validation Helpers
+    function isValidDesign(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'category', 'studioType', 'format', 'width', 'height', 'slidesCount', 'slides', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'category', 'studioType', 'format', 'width', 'height', 'slidesCount', 'slides', 'thumbnailColor', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.studioType in ['editor', 'post-maker', 'instagram', 'carousel', 'product', 'festival']
+        && data.format in ['1:1', '4:5', '9:16', '16:9']
+        && data.width is number && data.width >= 200 && data.width <= 4096
+        && data.height is number && data.height >= 200 && data.height <= 4096
+        && data.slidesCount is number && data.slidesCount >= 1 && data.slidesCount <= 10
+        && data.slides is list && data.slides.size() >= 1 && data.slides.size() <= 10 && data.slides[0] is map
+        && (!('thumbnailColor' in data) || (data.thumbnailColor is string && data.thumbnailColor.size() <= 20))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Generation Log Validation Helpers
+    function isValidGeneration(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'studioType', 'language', 'promptSummary', 'creditsUsed', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'studioType', 'language', 'promptSummary', 'creditsUsed', 'outputPreview', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.studioType in ['post-maker', 'caption-studio', 'product-studio', 'carousel']
+        && data.language in ['English', 'Hindi', 'Gujarati']
+        && data.promptSummary is string && data.promptSummary.size() >= 1 && data.promptSummary.size() <= 300
+        && data.creditsUsed is number && data.creditsUsed >= 0 && data.creditsUsed <= 10
+        && (!('outputPreview' in data) || (data.outputPreview is string && data.outputPreview.size() <= 2000))
+        && data.createdAt is timestamp;
+    }
+
+    // Credit Transaction Validation Helpers
+    function isValidCreditTransaction(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'type', 'delta', 'balanceAfter', 'description', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'type', 'delta', 'balanceAfter', 'description', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.type in ['signup_bonus', 'ai_post', 'ai_caption', 'ai_carousel', 'ai_image', 'product_studio']
+        && data.delta is number
+        && data.balanceAfter is number && data.balanceAfter >= 0 && data.balanceAfter <= 100000
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 200
+        && data.createdAt is timestamp
+        && (
+          (data.type == 'signup_bonus' && data.id == ('signup_' + request.auth.uid) && data.delta == 25 && data.balanceAfter == 25) ||
+          (data.type != 'signup_bonus' && data.delta < 0 && data.delta >= -10)
+        );
+    }
+
+    // Template Validation Helper
+    function isValidTemplate(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'tier', 'format', 'createdAt'])
+        && data.keys().hasOnly(['id', 'title', 'category', 'tier', 'format', 'createdAt'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.tier in ['free', 'premium']
+        && data.format in ['1:1', '4:5', '9:16', '16:9']
+        && data.createdAt is timestamp;
+    }
+
+    // Users Collection (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserFields(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().plan == 'free'
+        && incoming().credits == 25
+        && incoming().designsCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserFields(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId) && incoming().plan == existing().plan && (
+              // Action: Profile update
+              (
+                incoming().credits == existing().credits
+                && incoming().designsCount == existing().designsCount
+                && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'businessName', 'updatedAt'])
+              ) ||
+              // Action: Update designs count
+              (
+                incoming().credits == existing().credits
+                && incoming().designsCount >= 0
+                && incoming().designsCount <= existing().designsCount + 1
+                && incoming().diff(existing()).affectedKeys().hasOnly(['designsCount', 'updatedAt'])
+              ) ||
+              // Action: Consume credits (strictly non-increasing and non-negative)
+              (
+                incoming().designsCount == existing().designsCount
+                && incoming().credits >= 0
+                && incoming().credits < existing().credits
+                && (existing().credits - incoming().credits) <= 10
+                && incoming().diff(existing()).affectedKeys().hasOnly(['credits', 'updatedAt'])
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Brands Collection
+    match /brands/{brandId} {
+      allow get: if isValidId(brandId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(brandId)
+        && isVerifiedUser()
+        && isValidBrand(incoming())
+        && incoming().id == brandId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(brandId)
+        && isVerifiedUser()
+        && isValidBrand(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'category', 'tagline', 'primaryColor', 'secondaryColor', 'accentColor', 'phone', 'email', 'website', 'address', 'logoDataUrl', 'updatedAt']);
+      allow delete: if isValidId(brandId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Designs Collection
+    match /designs/{designId} {
+      allow get: if isValidId(designId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(designId)
+        && isVerifiedUser()
+        && isValidDesign(incoming())
+        && incoming().id == designId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(designId)
+        && isVerifiedUser()
+        && isValidDesign(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'studioType', 'format', 'width', 'height', 'slidesCount', 'slides', 'thumbnailColor', 'updatedAt']);
+      allow delete: if isValidId(designId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Templates Catalog (Public read, Admin write)
+    match /templates/{templateId} {
+      allow get: if isValidId(templateId);
+      allow list: if true;
+      allow create: if isValidId(templateId) && isAdmin() && isValidTemplate(incoming()) && incoming().id == templateId && incoming().createdAt == request.time;
+      allow update: if isValidId(templateId) && isAdmin() && isValidTemplate(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(templateId) && isAdmin();
+    }
+
+    // AI Generations History
+    match /generations/{generationId} {
+      allow get: if isValidId(generationId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(generationId)
+        && isVerifiedUser()
+        && isValidGeneration(incoming())
+        && incoming().id == generationId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(generationId) && isAdmin();
+    }
+
+    // Credit Transactions Audit Ledger (Immutable)
+    match /creditTransactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(txId)
+        && isVerifiedUser()
+        && isValidCreditTransaction(incoming())
+        && incoming().id == txId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
